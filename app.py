@@ -5,8 +5,11 @@ from langchain_huggingface import HuggingFaceEmbeddings
 import ingest
 from explorer import explorer
 from quote import quote_view
+import ui, pages_extra
 
-st.set_page_config(page_title="Insurance Broker Chatbot", page_icon="💬", layout="wide")
+st.set_page_config(page_title="Sri Lanka Insurance Dashboard", page_icon="🛡️", layout="wide")
+ui.inject_css()
+page = ui.top_nav(pages_extra.NAV, pages_extra.NAV[0])
 for k in ("GROQ_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "FB_ACCESS_TOKEN", "YOUTUBE_API_KEY"):
     try:
         os.environ.setdefault(k, st.secrets[k])
@@ -85,7 +88,6 @@ def status():
         return []
 
 with st.sidebar:
-    page = st.radio("View", ["💬 Chatbot", "📈 Market Explorer", "🧮 Underwrite & Quote"])
     st.header("Insurer content")
     pdfs = st.checkbox("Include policy PDFs (underwriting terms; slower)", value=True)
     if st.button("Load / refresh content from insurer URLs", type="primary"):
@@ -109,14 +111,21 @@ with st.sidebar:
     llm = get_llm()
     st.caption("AI model: " + (get_llm.name if llm else "none - pip install freellmpool or install Ollama"))
 
-st.title("💬 Insurance Broker Chatbot")
-st.caption("Content is loaded from Sri Lankan insurers' websites and posts. Suggestions are indicative; confirm every detail with a licensed broker.")
+if page.startswith("ℹ️"):
+    pages_extra.about_view()
+    st.stop()
 
 try:
     vs = load_index()
 except Exception:
-    st.info("No content loaded yet. Click 'Load / refresh content from insurer URLs' in the sidebar (takes a few minutes).")
+    if page.startswith("🏠"):
+        pages_extra.onboarding()
+    else:
+        st.info("No content loaded yet. Open the sidebar and click 'Load / refresh content from insurer URLs' (takes a few minutes).")
     st.stop()
+
+if page.startswith("💬"):
+    ui.hero("Insurance Broker Chatbot", "Tell me what you need. I suggest a best pick, compare the others and show related posts.")
 
 FEATURES = {
     "Hospitalisation": r"hospitali[sz]ation|in-?patient",
@@ -180,6 +189,23 @@ def render_viz(v):
         st.bar_chart(v["feat"].set_index("Insurer")["Features found"])
     with t4:
         st.markdown("\n".join(v["links"]))
+
+VER = os.path.getmtime("index/index.faiss")
+if page.startswith("🏠"):
+    pages_extra.home(vs, VER, names)
+    st.stop()
+if page.startswith("🏢"):
+    pages_extra.insurers_view(vs, VER, names)
+    st.stop()
+if page.startswith("📚"):
+    pages_extra.library_view(vs, VER, names)
+    st.stop()
+if page.startswith("🔍"):
+    pages_extra.terms_view(vs, VER, names)
+    st.stop()
+if page.startswith("📣"):
+    pages_extra.news_view(vs, VER, names)
+    st.stop()
 
 if page.startswith("🧮"):
     quote_view(vs, os.path.getmtime("index/index.faiss"), names)
