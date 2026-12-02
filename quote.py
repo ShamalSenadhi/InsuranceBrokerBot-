@@ -5,6 +5,7 @@ import hashlib, io, json, os, re
 from datetime import date
 import pandas as pd
 import streamlit as st
+import ui
 from explorer import chunk_table, FEATS, GENERIC, FIG, lkr, fmt, same
 from facts import load_facts, getv
 
@@ -189,8 +190,7 @@ def rates_for(cat, cfg, p, offering, names, real, F):
     return pd.DataFrame(rows)
 
 def quote_view(vs, ver, names):
-    st.title("🧮 Underwrite & Quote")
-    st.caption("Underwriting differs by company, so every check below uses that insurer's own published terms (gathered from policy documents, IPIDs and brochures, each with its source). Exact premiums are not published: use real quotes in step 5. Customer details stay in this session; no AI model sees them.")
+    ui.page_header("🧮", "Underwrite & Quote", "Underwriting differs by company, so every check below uses that insurer's own published terms (gathered from policy documents, IPIDs and brochures, each with its source). Exact premiums are not published: use real quotes in step 5. Customer details stay in this session; no AI model sees them.")
     df = chunk_table(vs, ver, tuple(names)); F = load_facts(names)
     web = df[df.kind.isin(["web", "manual", "policydoc"]) | (df.platform == "manual")]
     cat = st.selectbox("1. What does the customer want to insure?", list(CATCFG)); cfg = CATCFG[cat]
@@ -208,12 +208,12 @@ def quote_view(vs, ver, names):
     p, levy, name = S["p"], S["levy"], S["name"]
     ex = cfg["ex"]; sub = web[web[ex]]; offering = set(sub.insurer.unique())
     fc = F[F.category.isin([cat])]
-    st.markdown("### 3. Underwriting terms gathered from each insurer")
+    ui.section("3. Underwriting terms gathered from each insurer")
     if fc.empty:
         st.warning("No underwriting terms found yet. Reload the content with 'Include policy PDFs' ticked (sidebar), or add terms to data/underwriting_rules.yaml.")
     else:
         cnt = fc.groupby(["insurer", "origin"]).size().unstack(fill_value=0)
-        st.bar_chart(cnt)
+        ui.bar(cnt, into=st)
         tab = fc.assign(Term=fc.topic.map(lambda t: LABEL.get(t, t)), Value=fc.value.astype(str), Source=fc.source)[["insurer", "Term", "Value", "origin", "Source", "snippet"]].rename(columns={"insurer": "Insurer", "origin": "Status", "snippet": "Evidence"})
         st.dataframe(tab, hide_index=True, column_config={"Source": st.column_config.LinkColumn("Source", display_text="open")})
         st.caption("'Verified from source' = checked by hand against the insurer's document. 'Auto-extracted - verify' = pulled from text by pattern matching: open the source and check before relying on it. Missing terms are not published or not found.")
@@ -227,8 +227,8 @@ def quote_view(vs, ver, names):
 
     cand = sorted(offering | set(fc.insurer.unique()))
     A = {n: assess(n, cat, p, F) for n in cand}
-    st.markdown("### 4. This customer under each insurer's published rules")
-    st.dataframe(pd.DataFrame([{"Insurer": n, "Status": a["status"], "Excess (Rs)": a["excess"], "Excess detail": "; ".join(f"{x}: {y:,.0f}" for x, y in a["parts"]) or "-",
+    ui.section("4. This customer under each insurer's published rules")
+    st.dataframe(pd.DataFrame([{"Insurer": n, "Status": ui.STATUS.get(a["status"], a["status"]), "Excess (Rs)": a["excess"], "Excess detail": "; ".join(f"{x}: {y:,.0f}" for x, y in a["parts"]) or "-",
                                 "Max NCB": f"{a['ncb_cap']}%" if a["ncb_cap"] is not None else "n/p", "Published loading": f"{a['loading']}%" if a["loading"] else "-",
                                 "Other terms": "; ".join(a["notes"]) or "-", "Not published (ask insurer)": ", ".join(a["gaps"]) or "-"} for n, a in A.items()]), hide_index=True)
     st.caption("n/p = not published. Excess items shown are those that apply to this customer; confirm with the insurer whether they add up or apply alternatively. Generic underwriting guesses are NOT used.")
@@ -238,7 +238,7 @@ def quote_view(vs, ver, names):
                     "Home & Fire": "title deed, valuation, photos.", "Personal Accident": "NIC, occupation details."}[cat])
 
     real = pd.read_csv("data/rates.csv").fillna("").to_dict("records") if os.path.exists("data/rates.csv") else []
-    st.markdown("### 5. Premiums (real quotes)")
+    ui.section("5. Premiums (real quotes)")
     st.caption("For each insurer, enter the REAL quoted premium (best), or a real rate. Rows marked ASSUMPTION use one generic placeholder rate, so they cannot show real price differences. Real data can also go in data/rates.csv (category,insurer,rate,min_premium,quoted_premium,source).")
     key = f"rates2_{cat}"
     if key not in st.session_state:
@@ -261,13 +261,13 @@ def quote_view(vs, ver, names):
     out = pd.DataFrame([{"Insurer": x["ins"], "Status": x["a"]["status"], "Annual premium (Rs)": round(x["q"]["total"]), "Monthly (Rs)": round(x["q"]["total"] / 12), "Excess (Rs)": x["a"]["excess"],
                          "Max NCB": f"{x['a']['ncb_cap']}%" if x["a"]["ncb_cap"] is not None else "n/p", "Features found on site": x["found"], "Value score": x["value"],
                          "Figure basis": "Real quote / rate" if x["real"] else "Assumption"} for x in rows]).sort_values("Value score", ascending=False)
-    st.markdown("### 6. Compare quotations")
+    ui.section("6. Compare quotations")
     if (out["Figure basis"] == "Assumption").any(): st.warning("Some premiums use placeholder rates. Enter real quotes above before relying on this comparison.")
-    st.dataframe(out, hide_index=True)
+    st.dataframe(out.assign(Status=out["Status"].map(lambda v: ui.STATUS.get(v, v))), hide_index=True)
     x1, x2, x3 = st.columns(3)
-    x1.markdown("**Annual premium (Rs)**"); x1.bar_chart(out.set_index("Insurer")["Annual premium (Rs)"])
-    x2.markdown("**Excess (Rs)**"); x2.bar_chart(out.set_index("Insurer")["Excess (Rs)"])
-    x3.markdown("**Value score (100 = best)**"); x3.bar_chart(out.set_index("Insurer")["Value score"])
+    x1.markdown("**Annual premium (Rs)**"); ui.bar(out.set_index("Insurer")["Annual premium (Rs)"], into=x1)
+    x2.markdown("**Excess (Rs)**"); ui.bar(out.set_index("Insurer")["Excess (Rs)"], into=x2)
+    x3.markdown("**Value score (100 = best)**"); ui.bar(out.set_index("Insurer")["Value score"], into=x3)
     st.caption("Value score = 50% price (cheapest eligible = full marks) + 50% features found on the insurer's pages. Insurers outside their published limits score 0. A rough guide, not advice.")
     ok = out[out["Status"] != "Outside published limits"]
     if not ok.empty:
@@ -275,7 +275,7 @@ def quote_view(vs, ver, names):
         st.success(f"💰 Cheapest eligible: **{cheap['Insurer']}** (Rs {cheap['Annual premium (Rs)']:,})   |   🏆 Best value: **{best['Insurer']}** (score {best['Value score']})")
     st.download_button("Download comparison (CSV)", out.to_csv(index=False).encode(), "quotation_comparison.csv", "text/csv")
 
-    st.markdown("### 7. Generate quotation")
+    ui.section("7. Generate quotation")
     pick = st.selectbox("Insurer", list(out["Insurer"])); x = next(r for r in rows if r["ins"] == pick); q = x["q"]
     items = [("Premium (quoted / base)", q["base"])] + ([] if q["real"] else [("Risk loading", q["loading"]), ("Add-ons", q["addons"]), ("No-claim discount", q["ncb"]), (f"Taxes / levies ({levy}%)", q["levies"])]) + [("TOTAL ANNUAL PREMIUM", q["total"])]
     st.dataframe(pd.DataFrame(items, columns=["Item", "Rs"]).assign(Rs=lambda d: d.Rs.map(lambda v: f"{v:,.0f}")), hide_index=True)
