@@ -26,17 +26,17 @@ def home(vs, ver, names):
     df = chunk_table(vs, ver, tuple(names)); F = load_facts(names)
     web = df[df.kind.isin(PRODUCT_KINDS) | (df.platform == "manual")]; posts = df[df.kind.isin(["social", "news"])]
     ui.hero("Sri Lanka Insurance Intelligence Dashboard", "Compare products, underwriting terms, posts and quotations across the insurers registered with IRCSL - in one place.")
-    c = st.columns(6)
-    c[0].metric("Insurers", len(names)); c[1].metric("Pages & documents", int(df.source.nunique())); c[2].metric("Policy PDFs", int(df[df.kind == "policydoc"].source.nunique()))
-    c[3].metric("Underwriting facts", len(F)); c[4].metric("Posts / news", int(posts.source.nunique())); c[5].metric("Categories covered", int(sum(bool(web[k].any()) for k in ALL)))
+    ui.kpis([("🏢", "Insurers tracked", len(names)), ("📄", "Pages & documents", int(df.source.nunique())), ("📑", "Policy PDFs", int(df[df.kind == "policydoc"].source.nunique())),
+             ("🔍", "Underwriting facts", len(F), f"{int((F.origin == 'Verified from source').sum())} verified"), ("📣", "Posts / news", int(posts.source.nunique())),
+             ("🗂️", "Categories covered", int(sum(bool(web[k].any()) for k in ALL)))])
     a, b = st.columns(2)
     with a:
-        st.subheader("Content per insurer"); st.caption("Distinct pages and documents loaded")
-        st.bar_chart(df.groupby("insurer").source.nunique().sort_values(ascending=False))
+        ui.section("Content per insurer", "distinct pages and documents loaded")
+        ui.bar(df.groupby("insurer").source.nunique().sort_values(ascending=False), into=st)
     with b:
-        st.subheader("Insurers per category"); st.caption("How many companies have content about each category")
-        st.bar_chart(pd.Series({k: int(web[web[k]].insurer.nunique()) for k in ALL}).sort_values(ascending=False))
-    st.subheader("Where to next?")
+        ui.section("Insurers per category", "companies with content about each category")
+        ui.bar(pd.Series({k: int(web[web[k]].insurer.nunique()) for k in ALL}).sort_values(ascending=False))
+    ui.section("Where to next?", "jump straight into a tool")
     cards = [("💬 Chatbot", "Describe what you need and get a best pick, comparison table, charts and posts."),
              ("📈 Market Explorer", "Every general and life category: companies, policies, posts, figures, comparisons."),
              ("🧮 Underwrite & Quote", "Apply each insurer's own underwriting terms, compare premiums, download a PDF quotation.")]
@@ -45,7 +45,7 @@ def home(vs, ver, names):
             st.markdown(f'<p class="card-title">{t}</p><p class="sub">{d}</p>', unsafe_allow_html=True)
             st.button("Open", key="go_" + t, on_click=ui.go, args=(t,), use_container_width=False)
     if len(posts):
-        st.subheader("Latest posts & news")
+        ui.section("Latest posts & news")
         for _, p in posts.drop_duplicates("source").sort_values("date", ascending=False).head(5).iterrows():
             st.markdown(f"- **{p.insurer}** · {p.platform} · {p.date}: {p.text[:160]}... [open]({p.source})")
     try:
@@ -58,7 +58,7 @@ def insurers_view(vs, ver, names):
     df = chunk_table(vs, ver, tuple(names)); F = load_facts(names)
     cfg = yaml.safe_load(open("insurers.yaml"))["insurers"]; soc = {s["insurer"]: s for s in _json("index/social_links.json", [])}
     web = df[df.kind.isin(PRODUCT_KINDS) | (df.platform == "manual")]
-    ui.hero("Insurer Directory", "Profiles of every insurer: website, social pages, content loaded, underwriting terms found and categories covered.")
+    ui.page_header("🏢", "Insurer Directory", "Profiles of every insurer: website, social pages, content loaded, underwriting terms found and categories covered.")
     q, t = st.columns([2, 1]); text = q.text_input("Search", placeholder="e.g. Ceylinco, takaful, life..."); typ = t.multiselect("Type", sorted({i.get("type", "") for i in cfg}))
     items = [i for i in cfg if (not text or text.lower() in i["name"].lower()) and (not typ or i.get("type") in typ)]
     st.caption(f"{len(items)} insurers")
@@ -68,14 +68,14 @@ def insurers_view(vs, ver, names):
             tags = [k for k, _ in sorted(((k, int(w[k].sum())) for k in ALL), key=lambda x: -x[1]) if w[k].sum() > 0][:4]
             s = soc.get(n, {}); links = " · ".join(f"[{k}]({v})" for k, v in s.items() if k != "insurer")
             with col.container(border=True):
-                st.markdown(f'<p class="card-title">{n}</p>' + ui.chips([ins.get("type", "")]) + ui.chips([f"{int(d.source.nunique())} pages/docs", f"{int((d.kind == 'policydoc').groupby(d.source).any().sum())} PDFs"], "g")
+                st.markdown(ui.avatar(n) + f'<span class="card-title">{n}</span><br>' + ui.chips([ins.get("type", "")]) + ui.chips([f"{int(d.source.nunique())} pages/docs", f"{int((d.kind == 'policydoc').groupby(d.source).any().sum())} PDFs"], "g")
                             + ui.chips([f"{len(f)} underwriting facts"], "o"), unsafe_allow_html=True)
                 st.markdown(f"[🌐 Website]({ins['url']})" + (f" · {links}" if links else ""))
                 st.markdown(ui.chips(tags) if tags else '<span class="sub">No category content loaded yet</span>', unsafe_allow_html=True)
 
 def library_view(vs, ver, names):
     df = chunk_table(vs, ver, tuple(names))
-    ui.hero("Policy Library", "Every page, brochure and policy document loaded, with links to the original source.")
+    ui.page_header("📚", "Policy Library", "Every page, brochure and policy document loaded, with links to the original source.")
     docs = df[df.kind.isin(PRODUCT_KINDS) | (df.platform == "manual")].drop_duplicates("source")
     a, b, c = st.columns([2, 2, 2])
     ins = a.multiselect("Insurer", sorted(docs.insurer.unique())); kind = b.multiselect("Type", ["web", "policydoc", "manual"]); kw = c.text_input("Keyword in content")
@@ -89,16 +89,16 @@ def library_view(vs, ver, names):
 
 def terms_view(vs, ver, names):
     F = load_facts(names)
-    ui.hero("Underwriting Terms", "What each insurer publishes about excess, no-claim bonus, age limits, waiting periods and loadings - each with its source.")
+    ui.page_header("🔍", "Underwriting Terms", "What each insurer publishes about excess, no-claim bonus, age limits, waiting periods and loadings - each with its source.")
     if F.empty:
-        st.warning("No underwriting terms yet. Reload content with 'Include policy PDFs' ticked."); return
+        ui.empty("No underwriting terms yet.<br>Reload content with <b>Include policy PDFs</b> ticked.", "🔍"); return
     a, b = st.columns(2)
     cats = a.multiselect("Category", sorted(F.category.unique())); ins = b.multiselect("Insurer", sorted(F.insurer.unique()))
     mask = pd.Series(True, index=F.index)
     if cats: mask &= F.category.isin(cats)
     if ins: mask &= F.insurer.isin(ins)
     G = F[mask]
-    c = st.columns(3); c[0].metric("Facts", len(G)); c[1].metric("Verified from source", int((G.origin == "Verified from source").sum())); c[2].metric("Insurers covered", int(G.insurer.nunique()))
+    ui.kpis([("📋", "Facts", len(G)), ("✅", "Verified from source", int((G.origin == "Verified from source").sum())), ("🏢", "Insurers covered", int(G.insurer.nunique()))])
     t1, t2, t3 = st.tabs(["Facts table", "Coverage matrix", "Chart"])
     with t1:
         tab = G.assign(Term=G.topic.map(lambda t: LABEL.get(t, t)), Value=G.value.astype(str))[["insurer", "category", "Term", "Value", "origin", "source", "snippet"]].rename(columns={"insurer": "Insurer", "category": "Category", "origin": "Status", "source": "Source", "snippet": "Evidence"})
@@ -115,28 +115,28 @@ def terms_view(vs, ver, names):
             rows.append(r)
         st.dataframe(pd.DataFrame(rows), hide_index=True); st.caption("n/p = not published (or not found). Ask the insurer.")
     with t3:
-        st.bar_chart(G.groupby(["insurer", "origin"]).size().unstack(fill_value=0))
+        ui.bar(G.groupby(["insurer", "origin"]).size().unstack(fill_value=0), into=st)
 
 def news_view(vs, ver, names):
     df = chunk_table(vs, ver, tuple(names)); posts = df[df.kind.isin(["social", "news"])].drop_duplicates("source")
-    ui.hero("News & Posts", "Latest promotions, announcements and social posts from the insurers.")
+    ui.page_header("📣", "News & Posts", "Latest promotions, announcements and social posts from the insurers.")
     if posts.empty:
-        st.info("No posts or news loaded. Add posts in data/social/*.csv, or set FB_ACCESS_TOKEN / YOUTUBE_API_KEY, then reload."); return
+        ui.empty("No posts or news loaded yet.<br>Add posts in <code>data/social/*.csv</code>, or set FB_ACCESS_TOKEN / YOUTUBE_API_KEY, then reload."); return
     a, b = st.columns(2)
     ins = a.multiselect("Insurer", sorted(posts.insurer.unique())); plat = b.multiselect("Platform", sorted(posts.platform.unique()))
     if ins: posts = posts[posts.insurer.isin(ins)]
     if plat: posts = posts[posts.platform.isin(plat)]
     c1, c2 = st.columns(2)
-    c1.markdown("**Posts per insurer**"); c1.bar_chart(posts.groupby("insurer").size())
+    c1.markdown("**Posts per insurer**"); ui.bar(posts.groupby("insurer").size(), into=c1)
     dt = pd.to_datetime(posts.date, errors="coerce").dropna()
-    if len(dt): c2.markdown("**Posts per month**"); c2.line_chart(dt.dt.to_period("M").astype(str).value_counts().sort_index())
+    if len(dt): c2.markdown("**Posts per month**"); ui.line(dt.dt.to_period("M").astype(str).value_counts().sort_index(), into=c2)
     for _, p in posts.sort_values("date", ascending=False).head(30).iterrows():
         with st.container(border=True):
             st.markdown(f"**{p.insurer}** " + ui.chips([p.platform, p.date or "undated"]), unsafe_allow_html=True)
             st.write(p.text[:320] + ("..." if len(p.text) > 320 else "")); st.markdown(f"[Open source]({p.source})")
 
 def about_view():
-    ui.hero("About this dashboard", "How it works, what it can and cannot tell you.")
+    ui.page_header("ℹ️", "About this dashboard", "How it works, what it can and cannot tell you.")
     st.markdown("""
 **What it does**
 - Loads public content from the websites (and policy documents) of the insurers registered with IRCSL.
