@@ -70,7 +70,7 @@ def chunk_table(_vs, ver, names):
         m = d.metadata
         ins = next((n for n in names if same(n, m["insurer"])), m["insurer"])
         rows.append({"insurer": ins, "kind": m.get("kind", "web"), "platform": m.get("platform", ""), "date": m.get("date", ""),
-                     "source": m.get("source", ""), "title": m.get("title", ""), "text": d.page_content})
+                     "source": m.get("source", ""), "title": m.get("title", ""), "image": m.get("image", ""), "text": d.page_content})
     df = pd.DataFrame(rows)
     for c, p in ALL.items():
         df[c] = df["text"].str.contains(p, case=False, regex=True)
