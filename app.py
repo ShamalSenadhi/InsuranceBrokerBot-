@@ -277,9 +277,9 @@ if q := st.chat_input("Describe your insurance needs..."):
         else:
             pp = posts[:3]
             if pp: st.markdown("**📣 Related posts and updates**")
-        for h in pp:
-            m = h.metadata
-            st.markdown(f"- {m.get('platform','')} · {m.get('date','')}: {h.page_content[:220]}... [open]({m['source']})")
+        if pp:
+            ui.news_grid([{"insurer": h.metadata["insurer"], "title": h.metadata.get("title") or " ".join(h.page_content.split())[:110], "url": h.metadata["source"],
+                           "image": h.metadata.get("image", ""), "date": h.metadata.get("date", ""), "category": (h.metadata.get("platform") or "News").title()} for h in pp])
         if best and not pp:
             try:
                 lk = next((x for x in json.load(open("index/social_links.json")) if x["insurer"] == best), {})
