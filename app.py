@@ -7,7 +7,7 @@ from explorer import explorer
 from quote import quote_view
 import ui, pages_extra
 
-st.set_page_config(page_title="Sri Lanka Insurance Dashboard", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="Insurance Broking Dashboard", page_icon="🛡️", layout="wide")
 ui.inject_css()
 ui.brand_bar(os.path.exists("index/index.faiss"))
 page = ui.top_nav(pages_extra.NAV, pages_extra.NAV[0])
