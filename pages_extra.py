@@ -17,6 +17,18 @@ def _json(path, default):
     except Exception:
         return default
 
+def collect_cards(df):
+    """News/blog cards found by the crawler plus social posts (CSV / Facebook / YouTube). Newest first."""
+    cards = list(_json("index/news_cards.json", []))
+    for _, r in df[df.kind == "social"].drop_duplicates("source").iterrows():
+        cards.append({"insurer": r.insurer, "title": " ".join(r.text.split())[:110], "url": r.source, "image": r.get("image", "") or "", "date": r.date,
+                      "category": (r.platform or "Social").title(), "platform": r.platform})
+    if not cards:  # older index without cards: fall back to the news page text
+        for _, r in df[df.kind == "news"].drop_duplicates("source").iterrows():
+            cards.append({"insurer": r.insurer, "title": r.title or " ".join(r.text.split())[:100], "url": r.source, "image": "", "date": "", "category": "News", "platform": "website"})
+    uniq = list({c["url"]: c for c in cards if c.get("url")}.values())
+    return sorted(uniq, key=lambda c: c.get("date") or "0000", reverse=True)
+
 def onboarding():
     ui.hero("Sri Lanka Insurance Intelligence Dashboard", "Compare products, underwriting terms, posts and quotations across IRCSL-registered insurers.")
     st.info("👋 **Welcome!** No content is loaded yet.")
@@ -44,10 +56,9 @@ def home(vs, ver, names):
         with col.container(border=True):
             st.markdown(f'<p class="card-title">{t}</p><p class="sub">{d}</p>', unsafe_allow_html=True)
             st.button("Open", key="go_" + t, on_click=ui.go, args=(t,), use_container_width=False)
-    if len(posts):
-        ui.section("Latest posts & news")
-        for _, p in posts.drop_duplicates("source").sort_values("date", ascending=False).head(5).iterrows():
-            st.markdown(f"- **{p.insurer}** · {p.platform} · {p.date}: {p.text[:160]}... [open]({p.source})")
+    ui.section("Latest news & posts", "fresh from the insurers")
+    ui.news_grid(collect_cards(df)[:8], "No news or posts found yet. Reload content, or add posts in data/social/*.csv.")
+    st.button("See all news & posts →", on_click=ui.go, args=("📣 News & Posts",))
     try:
         import datetime
         st.caption("Content last loaded: " + datetime.datetime.fromtimestamp(ver).strftime("%d %b %Y %H:%M"))
@@ -117,23 +128,33 @@ def terms_view(vs, ver, names):
     with t3:
         ui.bar(G.groupby(["insurer", "origin"]).size().unstack(fill_value=0), into=st)
 
+def _more():
+    st.session_state["news_n"] = st.session_state.get("news_n", 12) + 12
+
 def news_view(vs, ver, names):
-    df = chunk_table(vs, ver, tuple(names)); posts = df[df.kind.isin(["social", "news"])].drop_duplicates("source")
-    ui.page_header("📣", "News & Posts", "Latest promotions, announcements and social posts from the insurers.")
-    if posts.empty:
-        ui.empty("No posts or news loaded yet.<br>Add posts in <code>data/social/*.csv</code>, or set FB_ACCESS_TOKEN / YOUTUBE_API_KEY, then reload."); return
-    a, b = st.columns(2)
-    ins = a.multiselect("Insurer", sorted(posts.insurer.unique())); plat = b.multiselect("Platform", sorted(posts.platform.unique()))
-    if ins: posts = posts[posts.insurer.isin(ins)]
-    if plat: posts = posts[posts.platform.isin(plat)]
-    c1, c2 = st.columns(2)
-    c1.markdown("**Posts per insurer**"); ui.bar(posts.groupby("insurer").size(), into=c1)
-    dt = pd.to_datetime(posts.date, errors="coerce").dropna()
-    if len(dt): c2.markdown("**Posts per month**"); ui.line(dt.dt.to_period("M").astype(str).value_counts().sort_index(), into=c2)
-    for _, p in posts.sort_values("date", ascending=False).head(30).iterrows():
-        with st.container(border=True):
-            st.markdown(f"**{p.insurer}** " + ui.chips([p.platform, p.date or "undated"]), unsafe_allow_html=True)
-            st.write(p.text[:320] + ("..." if len(p.text) > 320 else "")); st.markdown(f"[Open source]({p.source})")
+    df = chunk_table(vs, ver, tuple(names)); cards = collect_cards(df)
+    ui.page_header("📣", "News & Posts", "Latest announcements, promotions and social posts from the insurers.")
+    if not cards:
+        ui.empty("No news or posts loaded yet.<br>Reload content, or add posts in <code>data/social/*.csv</code>, or set FB_ACCESS_TOKEN / YOUTUBE_API_KEY.")
+        return
+    a, b, c = st.columns(3)
+    ins = a.multiselect("Insurer", sorted({x["insurer"] for x in cards})); cat = b.multiselect("Category", sorted({x.get("category", "News") for x in cards}))
+    src = c.multiselect("Source", sorted({x.get("platform", "website") for x in cards}))
+    if ins: cards = [x for x in cards if x["insurer"] in ins]
+    if cat: cards = [x for x in cards if x.get("category", "News") in cat]
+    if src: cards = [x for x in cards if x.get("platform", "website") in src]
+    n = st.session_state.get("news_n", 12)
+    st.caption(f"{len(cards)} items")
+    ui.news_grid(cards[:n], "Nothing matches these filters.")
+    if len(cards) > n:
+        st.button("Load more", on_click=_more)
+    if cards:
+        with st.expander("📊 Insights"):
+            cdf = pd.DataFrame(cards); i1, i2 = st.columns(2)
+            i1.markdown("**Items per insurer**"); ui.bar(cdf.groupby("insurer").size().sort_values(ascending=False), into=i1)
+            dt = pd.to_datetime(cdf.date, errors="coerce").dropna()
+            if len(dt):
+                i2.markdown("**Items per month**"); ui.line(dt.dt.to_period("M").astype(str).value_counts().sort_index(), into=i2)
 
 def about_view():
     ui.page_header("ℹ️", "About this dashboard", "How it works, what it can and cannot tell you.")
