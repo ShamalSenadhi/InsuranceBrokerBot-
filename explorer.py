@@ -4,6 +4,7 @@ import re, warnings
 import pandas as pd
 warnings.filterwarnings("ignore", message="This pattern is interpreted")
 import streamlit as st
+import ui
 
 CATS = {
     "General": {
@@ -83,19 +84,14 @@ def fmt(x):
 
 def explorer(vs, ver, names, llm):
     df = chunk_table(vs, ver, tuple(names))
-    web = df[df.kind.isin(["web", "manual"]) | (df.platform == "manual")]
-    st.title("📈 Market Explorer")
-    st.caption("Built only from the content you loaded (websites, news, posts). Higher counts mean more coverage in that content, not a better product.")
+    web = df[df.kind.isin(["web", "manual", "policydoc"]) | (df.platform == "manual")]
+    ui.page_header("📈", "Market Explorer", "Built only from the content you loaded (websites, news, posts). Higher counts mean more coverage in that content, not a better product.")
     grp = st.radio("Insurance class", list(CATS), horizontal=True)
     cat = st.selectbox("Category", list(CATS[grp]))
     sub = web[web[cat]]
     posts = df[df.kind.isin(["social", "news"]) & df[cat]]
     rank = sub.groupby("insurer").agg(Mentions=("text", "count"), Pages=("source", "nunique")).sort_values("Mentions", ascending=False)
     total = len(set(names))
-    c = st.columns(4)
-    c[0].metric("Companies offering", f"{len(rank)} of {total}")
-    c[1].metric("Pages found", int(sub.source.nunique()))
-    c[2].metric("Posts / news", int(posts.source.nunique()))
     figs = []
     for _, r in pd.concat([sub, posts]).iterrows():
         for m in FIG.finditer(r.text):
@@ -103,14 +99,14 @@ def explorer(vs, ver, names, llm):
             if v >= 1000:
                 figs.append({"Insurer": r.insurer, "Figure": fmt(v), "LKR": v, "Context": "..." + r.text[max(0, m.start() - 70): m.end() + 70] + "...", "Source": r.source})
     fdf = pd.DataFrame(figs).drop_duplicates(["Insurer", "Figure", "Context"]) if figs else pd.DataFrame(columns=["Insurer", "Figure", "LKR", "Context", "Source"])
-    c[3].metric("Figures found", len(fdf))
+    ui.kpis([("🏢", "Companies offering", f"{len(rank)} of {total}"), ("📄", "Pages found", int(sub.source.nunique())), ("📣", "Posts / news", int(posts.source.nunique())), ("🔢", "Figures found", len(fdf))])
     t1, t2, t3, t4, t5 = st.tabs(["🏢 Companies & policies", "⚖️ Compare", "📣 Posts", "🔢 Figures", "🗺️ Market map"])
     with t1:
         if rank.empty:
             st.info("No loaded content mentions this category yet. Load more insurer pages or add manual files.")
         else:
-            st.bar_chart(rank["Mentions"])
-            st.dataframe(rank.reset_index().rename(columns={"insurer": "Insurer"}), hide_index=True, use_container_width=True)
+            ui.bar(rank["Mentions"], into=st)
+            st.dataframe(rank.reset_index().rename(columns={"insurer": "Insurer"}), hide_index=True)
             for ins in rank.index[:12]:
                 with st.expander(f"{ins} - pages about {cat}"):
                     for (_, g) in sub[sub.insurer == ins].drop_duplicates("source").head(6).iterrows():
@@ -133,10 +129,10 @@ def explorer(vs, ver, names, llm):
                 rows.append({"Insurer": ins, **{f: ("✅" if v else "–") for f, v in hit.items()}})
                 cnt.append({"Insurer": ins, "Features found": sum(hit.values()), "Mentions": int(rank.loc[ins, "Mentions"]), "Pages": int(rank.loc[ins, "Pages"])})
             cdf = pd.DataFrame(cnt).set_index("Insurer")
-            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            st.dataframe(pd.DataFrame(rows), hide_index=True)
             a, b = st.columns(2)
-            a.markdown("**Features found**"); a.bar_chart(cdf["Features found"])
-            b.markdown("**Content coverage (mentions)**"); b.bar_chart(cdf["Mentions"])
+            a.markdown("**Features found**"); ui.bar(cdf["Features found"], into=a)
+            b.markdown("**Content coverage (mentions)**"); ui.bar(cdf["Mentions"], into=b)
             st.caption("✅ = mentioned on loaded pages; – = not found there. Confirm with the insurer.")
         else:
             st.info("Pick at least one company.")
@@ -145,10 +141,10 @@ def explorer(vs, ver, names, llm):
             st.info("No posts or news about this category loaded. Add posts in data/social/*.csv or set the Facebook / YouTube keys, then reload.")
         else:
             a, b = st.columns(2)
-            a.markdown("**Posts per company**"); a.bar_chart(posts.drop_duplicates("source").groupby("insurer").size())
+            a.markdown("**Posts per company**"); ui.bar(posts.drop_duplicates("source").groupby("insurer").size(), into=a)
             dt = pd.to_datetime(posts.drop_duplicates("source").date, errors="coerce").dropna()
             if len(dt):
-                b.markdown("**Posts per month**"); b.line_chart(dt.dt.to_period("M").astype(str).value_counts().sort_index())
+                b.markdown("**Posts per month**"); ui.line(dt.dt.to_period("M").astype(str).value_counts().sort_index(), into=b)
             for _, p in posts.drop_duplicates("source").sort_values("date", ascending=False).head(15).iterrows():
                 st.markdown(f"- **{p.insurer}** · {p.platform} · {p.date}: {p.text[:220]}... [open]({p.source})")
     with t4:
@@ -156,15 +152,15 @@ def explorer(vs, ver, names, llm):
             st.info("No Rs. figures found for this category in the loaded content.")
         else:
             a, b = st.columns(2)
-            a.markdown("**Largest figure quoted per company (Rs.)**"); a.bar_chart(fdf.groupby("Insurer")["LKR"].max())
-            b.markdown("**Number of figures quoted**"); b.bar_chart(fdf.groupby("Insurer").size())
-            st.dataframe(fdf.sort_values("LKR", ascending=False).drop(columns=["LKR"]), hide_index=True, use_container_width=True)
+            a.markdown("**Largest figure quoted per company (Rs.)**"); ui.bar(fdf.groupby("Insurer")["LKR"].max(), into=a)
+            b.markdown("**Number of figures quoted**"); ui.bar(fdf.groupby("Insurer").size(), into=b)
+            st.dataframe(fdf.sort_values("LKR", ascending=False).drop(columns=["LKR"]), hide_index=True)
             st.caption("Figures are picked up automatically from text (benefit limits, claims paid, prices...). Read the context before comparing them.")
     with t5:
         mat = {ct: web[web[ct]].groupby("insurer").size() for ct in CATS[grp]}
         m = pd.DataFrame(mat).fillna(0).astype(int)
         st.markdown(f"**Companies per {grp.lower()} category**")
-        st.bar_chart((m > 0).sum().sort_values(ascending=False))
+        ui.bar((m > 0).sum().sort_values(ascending=False), into=st)
         lvl = lambda n: "–" if n == 0 else "●" if n < 3 else "●●" if n < 6 else "●●●"
-        st.dataframe((m.map if hasattr(m, "map") else m.applymap)(lvl).reset_index().rename(columns={"insurer": "Insurer"}), hide_index=True, use_container_width=True)
+        st.dataframe((m.map if hasattr(m, "map") else m.applymap)(lvl).reset_index().rename(columns={"insurer": "Insurer"}), hide_index=True)
         st.caption("● = a little content, ●●● = a lot of content about that category on the company's loaded pages.")
