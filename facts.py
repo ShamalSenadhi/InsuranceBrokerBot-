@@ -5,7 +5,8 @@ import pandas as pd
 import yaml
 
 NUM = lambda s: int(s.replace(",", ""))
-CAT_HINTS = [("Motor", r"motor|vehicle|\bcar\b|three[- ]wheel"), ("Health", r"health|medical|hospital|surgical"), ("Life (term)", r"life|term|endowment|pension|assurance"),
+CAT_HINTS = [("Marine", r"marine|cargo"), ("Engineering", r"engineering|contractor|machinery"), ("Liability", r"liability|indemnity"), ("Agriculture", r"\bcrop|agricultur|livestock"),
+             ("Misc", r"workmen|workers|employer|fidelity|cash in transit|burglary"), ("Motor", r"motor|vehicle|\bcar\b|three[- ]wheel"), ("Health", r"health|medical|hospital|surgical"), ("Life (term)", r"life|term|endowment|pension|assurance"),
              ("Travel", r"travel"), ("Home & Fire", r"fire|property|home|householder"), ("Personal Accident", r"accident")]
 TOPIC_CAT = {"ncb_max_pct": "Motor", "excess_by_vehicle_age": "Motor", "excess_hire": "Motor", "excess_rental": "Motor", "excess_motorcycle": "Motor",
              "young_driver_excess": "Motor", "max_driver_age": "Motor", "tppd_limit": "Motor"}
@@ -33,7 +34,7 @@ def extract_facts(insurer, text, source, hint=""):
     for m in re.finditer(r"below (\d{2}) years of age[^.]{0,60}?excess of Rs\.?\s*([\d,]+)", t, re.I):
         add("young_driver_age", int(m.group(1)), m, "motor"); add("young_driver_excess", NUM(m.group(2)), m, "motor")
     for m in re.finditer(r"maximum (?:limit )?Rs\.?\s*([\d,]{7,})[^.]{0,40}?(?:third party|private)", t, re.I): add("tppd_limit", NUM(m.group(1)), m, "motor")
-    for m in re.finditer(r"(?:maximum|max\.?)\s*(?:entry )?age(?: at entry| of entry)?\D{0,25}(\d{2})\b", t, re.I): add("max_entry_age", int(m.group(1)), m)
+    for m in re.finditer(r"(?:maximum|max\.?)\s*(?:entry )?age(?!\s*(?:at|of) maturity)(?: at entry| of entry)?\D{0,25}(\d{2})\b", t, re.I): add("max_entry_age", int(m.group(1)), m)
     for m in re.finditer(r"entry age\D{0,30}(\d{1,2})\s*(?:to|-|–)\s*(\d{2})\b", t, re.I): add("min_entry_age", int(m.group(1)), m); add("max_entry_age", int(m.group(2)), m)
     for m in re.finditer(r"waiting period[^.\d]{0,50}(\d{1,3})\s*(days|months|years)", t, re.I):
         n = int(m.group(1)); add("waiting_days", n * {"days": 1, "months": 30, "years": 365}[m.group(2).lower()], m)
@@ -42,6 +43,14 @@ def extract_facts(insurer, text, source, hint=""):
     for m in re.finditer(r"co-?pay(?:ment)?[^.\d]{0,30}(\d{1,2})\s*%", t, re.I): add("copay_pct", int(m.group(1)), m)
     for m in re.finditer(r"minimum premium[^.\d]{0,25}Rs\.?\s*([\d,]+)", t, re.I): add("min_premium_rs", NUM(m.group(1)), m)
     for m in re.finditer(r"medical (?:examination|report|test)s?[^.]{0,90}?sum (?:assured|insured)[^.]{0,30}?Rs\.?\s*([\d,]+)", t, re.I): add("medical_above_sa", NUM(m.group(1)), m, "life")
+    for m in re.finditer(r"(?:maximum|max\.?)\s*(?:age at maturity|maturity age)\D{0,20}(\d{2})\b", t, re.I): add("max_age_maturity", int(m.group(1)), m)
+    for m in re.finditer(r"(?:minimum|min\.?) sum (?:assured|insured)[^.\d]{0,25}Rs\.?\s*([\d,]+)", t, re.I): add("min_sum_assured", NUM(m.group(1)), m)
+    for m in re.finditer(r"(?:maximum|max\.?) sum (?:assured|insured)[^.\d]{0,25}Rs\.?\s*([\d,]+)", t, re.I): add("max_sum_assured", NUM(m.group(1)), m)
+    for m in re.finditer(r"(?:minimum|min\.?) (?:policy )?term[^.\d]{0,20}(\d{1,2})\s*years?", t, re.I): add("min_term", int(m.group(1)), m)
+    for m in re.finditer(r"(?:maximum|max\.?) (?:policy )?term[^.\d]{0,20}(\d{1,2})\s*years?", t, re.I): add("max_term", int(m.group(1)), m)
+    for m in re.finditer(r"(?:free[- ]look|cooling[- ]off) period[^.\d]{0,30}(\d{1,3})\s*days", t, re.I): add("free_look_days", int(m.group(1)), m)
+    for m in re.finditer(r"grace period[^.\d]{0,30}(\d{1,3})\s*days", t, re.I): add("grace_days", int(m.group(1)), m)
+    for m in re.finditer(r"survey[^.]{0,80}(?:above|exceeding|over)\s*Rs\.?\s*([\d,]{6,})", t, re.I): add("survey_required_above", NUM(m.group(1)), m)
     seen, res = set(), []
     for f in out:
         k = (f["topic"], json.dumps(f["value"]))
@@ -65,5 +74,6 @@ def load_facts(names):
     return df.sort_values("rank").drop(columns="rank").reset_index(drop=True)
 
 def getv(df, insurer, cat, topic):
-    r = df[(df.insurer == insurer) & (df.topic == topic) & (df.category.isin([cat, "General"]))]
+    cats = [cat] if isinstance(cat, str) else list(cat)
+    r = df[(df.insurer == insurer) & (df.topic == topic) & (df.category.isin(cats + ["General"]))]
     return None if r.empty else r.iloc[0]["value"]
