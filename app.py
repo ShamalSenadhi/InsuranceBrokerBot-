@@ -9,6 +9,7 @@ import ui, pages_extra
 
 st.set_page_config(page_title="Sri Lanka Insurance Dashboard", page_icon="🛡️", layout="wide")
 ui.inject_css()
+ui.brand_bar(os.path.exists("index/index.faiss"))
 page = ui.top_nav(pages_extra.NAV, pages_extra.NAV[0])
 for k in ("GROQ_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "FB_ACCESS_TOKEN", "YOUTUBE_API_KEY"):
     try:
@@ -88,6 +89,7 @@ def status():
         return []
 
 with st.sidebar:
+    ui.sidebar_brand()
     st.header("Insurer content")
     pdfs = st.checkbox("Include policy PDFs (underwriting terms; slower)", value=True)
     if st.button("Load / refresh content from insurer URLs", type="primary"):
@@ -110,6 +112,7 @@ with st.sidebar:
         st.session_state.pop("msgs", None)
     llm = get_llm()
     st.caption("AI model: " + (get_llm.name if llm else "none - pip install freellmpool or install Ollama"))
+    ui.sidebar_note()
 
 if page.startswith("ℹ️"):
     pages_extra.about_view()
@@ -125,7 +128,7 @@ except Exception:
     st.stop()
 
 if page.startswith("💬"):
-    ui.hero("Insurance Broker Chatbot", "Tell me what you need. I suggest a best pick, compare the others and show related posts.")
+    ui.page_header("💬", "Insurance Broker Chatbot", "Tell me what you need. I suggest a best pick, compare the others and show related posts.")
 
 FEATURES = {
     "Hospitalisation": r"hospitali[sz]ation|in-?patient",
@@ -177,16 +180,16 @@ def build_viz(scored, best):
     return {"match": pd.DataFrame(match), "feat": pd.DataFrame(feat), "links": links}
 
 def render_viz(v):
-    st.markdown("### 📊 Compare at a glance")
+    ui.section("📊 Compare at a glance")
     t1, t2, t3, t4 = st.tabs(["Match score", "Feature table", "Feature count", "Pages"])
     with t1:
-        st.bar_chart(v["match"].set_index("Insurer")["Match %"])
+        ui.bar(v["match"].set_index("Insurer")["Match %"], into=st)
         st.caption("How closely each insurer's loaded content matches your request (best = 100). It is not a quality rating.")
     with t2:
         st.dataframe(v["feat"].drop(columns=["Features found"]), hide_index=True)
         st.caption("✅ = mentioned on the loaded pages. – = not found there (it may still exist). Confirm with the broker.")
     with t3:
-        st.bar_chart(v["feat"].set_index("Insurer")["Features found"])
+        ui.bar(v["feat"].set_index("Insurer")["Features found"], into=st)
     with t4:
         st.markdown("\n".join(v["links"]))
 
