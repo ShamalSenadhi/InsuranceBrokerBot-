@@ -54,6 +54,15 @@ FEATS = {
     "Investment-linked": {"Investment account": r"investment account", "Fund options": r"\bfunds?\b", "Partial withdrawal": r"withdraw", "Top-up": r"top[- ]up",
               "Death benefit": r"death benefit", "Fees / charges": r"\bfee|charge"},
     "Pension & Annuity": {"Retirement income": r"retirement", "Annuity": r"annuit", "Lump sum": r"lump sum", "Tax benefit": r"\btax", "Death benefit": r"death benefit"},
+    "Endowment & Whole Life": {"Maturity benefit": r"maturity", "Bonus / participation": r"bonus|participat", "Surrender value": r"surrender", "Loan facility": r"\bloan", "Death benefit": r"death benefit", "Riders": r"rider", "Premium waiver": r"waiver"},
+    "Child & Education": {"Education benefit": r"education", "Premium waiver": r"waiver", "Death benefit": r"death benefit", "Maturity benefit": r"maturity", "Scholarship / school fees": r"scholarship|school fee"},
+    "Critical Illness & Hospital": {"Cancer": r"cancer", "Heart attack": r"heart attack|cardiac", "Stroke": r"stroke", "Kidney failure": r"kidney", "Hospital cash": r"hospital cash|per day", "Multiple claims": r"multiple|second claim", "Survival period": r"survival"},
+    "Group Life & Group Health": {"Free cover limit": r"free cover", "Dependants": r"dependant|spouse", "OPD": r"\bOPD\b|out-?patient", "Hospitalisation": r"hospitali[sz]ation", "Accidental death": r"accidental death", "Pre-existing conditions": r"pre-?existing", "Digital claims": r"claims? (app|online|digital)|cashless"},
+    "Marine & Cargo": {"All risks (Clause A)": r"clause a|all risks", "War / strikes": r"war|strike", "Warehouse to warehouse": r"warehouse", "Open cover": r"open cover|annual", "Theft / pilferage": r"theft|pilferage", "Air / road / sea": r"\bair\b|\broad\b|\bsea\b"},
+    "Engineering": {"Contractors all risks": r"all risks", "Third-party liability": r"third[- ]party", "Maintenance period": r"maintenance", "Machinery breakdown": r"breakdown", "Erection all risks": r"erection", "Debris removal": r"debris"},
+    "Liability": {"Public liability": r"public liability", "Product liability": r"product liability", "Professional indemnity": r"professional indemnity", "Legal costs": r"legal (costs|expenses)", "Worldwide / export": r"worldwide|export", "Directors & officers": r"directors"},
+    "Agriculture & Crop": {"Drought": r"drought", "Flood": r"flood", "Pest / disease": r"pest|disease", "Livestock": r"livestock|cattle", "Paddy": r"paddy", "Government subsidy": r"subsid"},
+    "Miscellaneous": {"Cash in transit": r"cash in transit", "Fidelity guarantee": r"fidelity", "Burglary": r"burglary", "Workmen's compensation": r"workmen|workers", "Money": r"\bmoney\b", "Electronic equipment": r"electronic"},
 }
 FIG = re.compile(r"(?:Rs\.?|LKR)\s?(\d[\d,]*(?:\.\d+)?)\s?(million|mn|billion|bn|thousand|m\b|k\b)?", re.I)
 MULT = {"million": 1e6, "mn": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9, "thousand": 1e3, "k": 1e3}
