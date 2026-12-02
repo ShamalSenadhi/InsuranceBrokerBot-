@@ -4,7 +4,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-BRAND, TAGLINE = "InsureLens", "Sri Lanka insurance intelligence"
+BRAND, TAGLINE = "InsureLens", "Insurance broking intelligence"
 PALETTE = ["#2563EB", "#0EA5A4", "#F59E0B", "#8B5CF6", "#EF4444", "#10B981", "#EC4899"]
 LOGO = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="#2563EB"/>'
         '<path d="M8.5 12l2.3 2.3L15.8 9.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
