@@ -1,4 +1,5 @@
 """Look and feel only: design system (CSS), brand bar, navigation, KPI cards, styled charts. No business logic lives here."""
+import html as _html
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -81,6 +82,15 @@ div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapp
 .stTabs [aria-selected="true"] { color:var(--blue); }
 [data-testid="stForm"] { background:#fff; border-radius:16px; border:1px solid var(--line); padding:18px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
 [data-testid="stAlert"] { border-radius:12px; }
+/* news cards */
+.ngrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:20px; margin:8px 0 18px; align-items:start; }
+.ncard { display:block; background:linear-gradient(180deg,#FFFFFF 0%,#E6EFFF 100%); border:1px solid #D6E2F8; border-radius:22px; padding:10px 10px 16px; text-decoration:none !important; color:inherit !important; box-shadow:0 8px 22px rgba(30,58,138,.10); transition:transform .18s ease, box-shadow .18s ease; }
+.ncard:hover { transform:translateY(-5px); box-shadow:0 16px 32px rgba(30,58,138,.20); text-decoration:none !important; }
+.nimg { height:152px; border-radius:15px; overflow:hidden; background:linear-gradient(135deg,#2563EB,#8B5CF6); display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.9); font-weight:800; font-size:2.2rem; }
+.nimg img { width:100%; height:100%; object-fit:cover; display:block; }
+.nbody { padding:12px 10px 0; } .nmeta { font-size:.78rem; color:#475569; font-weight:500; margin-bottom:3px; }
+.ntitle { font-weight:800; color:#0B1F3A; font-size:1.02rem; line-height:1.32; margin:10px 0 8px; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.nins { font-size:.78rem; color:#2563EB; font-weight:700; }
 </style>
 """
 
@@ -181,3 +191,29 @@ def top_nav(options, default):
 
 def go(page):
     st.session_state["nav"] = page
+
+
+# ---------------- news cards ----------------
+def _fmt_date(d):
+    try:
+        t = pd.to_datetime(d, errors="coerce")
+        return "" if pd.isna(t) else t.strftime("%B %d, %Y")
+    except Exception:
+        return ""
+
+def news_grid(cards, empty_msg="Nothing to show yet."):
+    """Card grid like a news section: image, date, category, headline, insurer. cards: dicts with title,url,image,date,category,insurer."""
+    if not cards:
+        return empty(empty_msg)
+    esc = lambda x: _html.escape(str(x or ""), quote=True)
+    out = []
+    for c in cards:
+        url = str(c.get("url") or "#"); url = url if url.startswith("http") else "#"
+        img = str(c.get("image") or ""); name = str(c.get("insurer") or "")
+        inner = (f'<img src="{esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if img.startswith("http")
+                 else "".join(w[0] for w in name.replace("(", " ").split()[:2]).upper() or "📰")
+        d = _fmt_date(c.get("date")); cat = c.get("category") or c.get("platform") or "News"
+        out.append(f'<a class="ncard" href="{esc(url)}" target="_blank" rel="noopener noreferrer"><div class="nimg">{inner}</div><div class="nbody">'
+                   + (f'<div class="nmeta">📅 {esc(d)}</div>' if d else "") + f'<div class="nmeta">🏷️ {esc(cat)}</div>'
+                   f'<div class="ntitle">{esc(c.get("title"))}</div><div class="nins">{esc(name)} · Read more →</div></div></a>')
+    st.markdown('<div class="ngrid">' + "".join(out) + "</div>", unsafe_allow_html=True)
