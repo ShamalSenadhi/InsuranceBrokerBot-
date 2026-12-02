@@ -7,6 +7,7 @@ import ui
 from explorer import chunk_table, ALL
 from facts import load_facts
 from quote import EXPECTED, LABEL
+from uwspec import SPECS
 
 NAV = ["🏠 Home", "💬 Chatbot", "📈 Market Explorer", "🧮 Underwrite & Quote", "🏢 Insurers", "📚 Policy Library", "🔍 Underwriting Terms", "📣 News & Posts", "ℹ️ About"]
 PRODUCT_KINDS = ["web", "manual", "policydoc"]
@@ -116,12 +117,12 @@ def terms_view(vs, ver, names):
         st.dataframe(tab, hide_index=True, column_config={"Source": st.column_config.LinkColumn("Source", display_text="open")})
         st.download_button("Download facts (CSV)", tab.to_csv(index=False).encode(), "underwriting_terms.csv", "text/csv")
     with t2:
-        cat = st.selectbox("Class", list(EXPECTED), key="terms_cat")
-        topics = EXPECTED[cat]; rows = []
+        cat = st.selectbox("Insurance type", list(SPECS), key="terms_cat")
+        topics = EXPECTED.get(cat, ["min_premium_rs", "survey_required_above"]); rows = []
         for n in names:
             r = {"Insurer": n}
             for tp in topics:
-                m = F[(F.insurer == n) & (F.topic == tp) & (F.category.isin([{"Life (term)": "Life (term)"}.get(cat, cat), "General"]))]
+                m = F[(F.insurer == n) & (F.topic == tp) & (F.category.isin(SPECS[cat]["fc"] + ["General"]))]
                 r[LABEL[tp]] = str(m.iloc[0].value) if len(m) else "n/p"
             rows.append(r)
         st.dataframe(pd.DataFrame(rows), hide_index=True); st.caption("n/p = not published (or not found). Ask the insurer.")
