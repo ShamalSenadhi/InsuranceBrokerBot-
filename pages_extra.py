@@ -31,14 +31,14 @@ def collect_cards(df):
     return sorted(uniq, key=lambda c: c.get("date") or "0000", reverse=True)
 
 def onboarding():
-    ui.hero("Sri Lanka Insurance Intelligence Dashboard", "Compare products, underwriting terms, posts and quotations across IRCSL-registered insurers.")
+    ui.hero("Insurance Broking Intelligence Dashboard", "A broker's workbench to compare products, underwriting terms, posts and quotations across IRCSL-registered insurers.")
     st.info("👋 **Welcome!** No content is loaded yet.")
     st.markdown("**Get started in 3 steps**\n1. Open the sidebar (top-left arrow).\n2. Tick *Include policy PDFs* (recommended) and press **Load / refresh content from insurer URLs**.\n3. Wait a few minutes, then explore the tabs above.")
 
 def home(vs, ver, names):
     df = chunk_table(vs, ver, tuple(names)); F = load_facts(names)
     web = df[df.kind.isin(PRODUCT_KINDS) | (df.platform == "manual")]; posts = df[df.kind.isin(["social", "news"])]
-    ui.hero("Sri Lanka Insurance Intelligence Dashboard", "Compare products, underwriting terms, posts and quotations across the insurers registered with IRCSL - in one place.")
+    ui.hero("Insurance Broking Intelligence Dashboard", "A broker's workbench to compare products, underwriting terms, posts and quotations across IRCSL-registered insurers - in one place.")
     ui.kpis([("🏢", "Insurers tracked", len(names)), ("📄", "Pages & documents", int(df.source.nunique())), ("📑", "Policy PDFs", int(df[df.kind == "policydoc"].source.nunique())),
              ("🔍", "Underwriting facts", len(F), f"{int((F.origin == 'Verified from source').sum())} verified"), ("📣", "Posts / news", int(posts.source.nunique())),
              ("🗂️", "Categories covered", int(sum(bool(web[k].any()) for k in ALL)))])
